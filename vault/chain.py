@@ -101,3 +101,14 @@ def verify_receipt(public_key_b64: str, receipt: dict) -> bool:
         return True
     except (InvalidSignature, ValueError, KeyError):
         return False
+
+
+def verify_signoff(public_key_b64: str, inspection_id: str, signoff: dict) -> bool:
+    payload = {"inspection_id": inspection_id, "party": signoff["party"], "head_hash": signoff["head_hash"],
+               "signed_at": signoff["signed_at"]}
+    try:
+        Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key_b64)).verify(
+            base64.b64decode(signoff["signature"]), canonical(payload))
+        return True
+    except (InvalidSignature, ValueError, KeyError):
+        return False

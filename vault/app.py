@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import chain
+from .verify import verify_report
 from .store import Store
 
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
@@ -116,6 +117,11 @@ def create_app(db_path=None, upload_dir=None, key_path=None) -> FastAPI:
         return {"inspection": {"id": inspection_id, "label": insp["label"], "phase": insp["phase"], "created": insp["created"]},
                 "entries": entries, "receipts": [chain.make_receipt(signer, inspection_id, e) for e in entries],
                 "signoffs": store.signoffs(inspection_id), "public_key": signer.public_key_b64}
+
+    @app.post("/api/verify")
+    def verify(report: dict):
+        """Public: check a report against THIS server's published key. No token needed."""
+        return verify_report(report, signer.public_key_b64)
 
     if (ROOT / "site").exists():
         app.mount("/", StaticFiles(directory=ROOT / "site", html=True), name="site")
