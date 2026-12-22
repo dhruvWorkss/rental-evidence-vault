@@ -27,17 +27,17 @@ def genesis_hash(inspection_id: str) -> str:
     return sha256_hex(("vault-genesis:" + inspection_id).encode())
 
 
-ENTRY_FIELDS = ("seq", "room", "note", "photo_sha256", "client_time", "server_time", "prev_hash")
+ENTRY_FIELDS = ("seq", "party", "room", "note", "photo_sha256", "client_time", "server_time", "prev_hash")
 
 
 def entry_hash(entry: dict) -> str:
     return sha256_hex(canonical({k: entry[k] for k in ENTRY_FIELDS}))
 
 
-def make_entry(inspection_id: str, prev: dict | None, *, room: str, note: str, photo_sha256: str,
+def make_entry(inspection_id: str, prev: dict | None, *, party: str = "tenant", room: str, note: str, photo_sha256: str,
                client_time: str, server_time: str) -> dict:
     """Build the next entry in a chain. `prev` is the previous entry, or None for the first."""
-    entry = {"seq": 1 if prev is None else prev["seq"] + 1, "room": room, "note": note,
+    entry = {"seq": 1 if prev is None else prev["seq"] + 1, "party": party, "room": room, "note": note,
              "photo_sha256": photo_sha256, "client_time": client_time, "server_time": server_time,
              "prev_hash": genesis_hash(inspection_id) if prev is None else prev["entry_hash"]}
     entry["entry_hash"] = entry_hash(entry)

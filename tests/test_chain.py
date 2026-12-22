@@ -10,7 +10,7 @@ INSPECTION = "insp-1"
 def build(n=4):
     chain, prev = [], None
     for i in range(1, n + 1):
-        prev = make_entry(INSPECTION, prev, room="Kitchen", note=f"note {i}", photo_sha256=sha256_hex(f"photo{i}".encode()),
+        prev = make_entry(INSPECTION, prev, party="tenant", room="Kitchen", note=f"note {i}", photo_sha256=sha256_hex(f"photo{i}".encode()),
                           client_time="2026-12-22T10:00:00Z", server_time=f"2026-12-22T10:0{i}:00Z")
         chain.append(prev)
     return chain
