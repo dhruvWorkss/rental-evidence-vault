@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from . import chain
 from .verify import verify_report
@@ -118,10 +119,14 @@ def create_app(db_path=None, upload_dir=None, key_path=None) -> FastAPI:
                 "entries": entries, "receipts": [chain.make_receipt(signer, inspection_id, e) for e in entries],
                 "signoffs": store.signoffs(inspection_id), "public_key": signer.public_key_b64}
 
+    class VerifyRequest(BaseModel):
+        report: dict
+        saved_receipts: list[dict] = []
+
     @app.post("/api/verify")
-    def verify(report: dict):
+    def verify(body: VerifyRequest):
         """Public: check a report against THIS server's published key. No token needed."""
-        return verify_report(report, signer.public_key_b64)
+        return verify_report(body.report, signer.public_key_b64, body.saved_receipts)
 
     if (ROOT / "site").exists():
         app.mount("/", StaticFiles(directory=ROOT / "site", html=True), name="site")
