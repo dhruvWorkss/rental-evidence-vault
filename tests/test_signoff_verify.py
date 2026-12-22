@@ -104,3 +104,8 @@ def test_matching_saved_receipts_pass(api, inspection):
     report = sealed_report(api, inspection)
     result = api.post("/api/verify", json={"report": report, "saved_receipts": report["receipts"]}).json()
     assert result["ok"] and {c["name"]: c["ok"] for c in result["checks"]}["your saved receipts"]
+
+
+def test_site_pages_are_served(api):
+    for page in ("/", "/inspection.html", "/verify.html", "/app.js", "/app.css"):
+        assert api.get(page).status_code == 200

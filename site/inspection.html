@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspection</title><link rel="stylesheet" href="app.css"></head><body><main>
+<nav><a href="/">Start</a><a href="verify.html">Verify a report</a></nav>
+<h1 id="title">Loading…</h1><p class="sub" id="status"></p>
+<form id="add" class="card" hidden>
+  <label for="room">Room</label>
+  <select id="room"><option>Living room</option><option>Kitchen</option><option>Bedroom</option><option>Bathroom</option><option>Balcony</option><option>Entrance</option><option>Other</option></select>
+  <label for="note">Note (optional)</label><input id="note" maxlength="500" placeholder="e.g. scratch on the left of the counter">
+  <label for="photo">Photo</label><input id="photo" type="file" accept="image/*" capture="environment" required>
+  <button id="addbtn">Add to the record</button> <span id="msg" class="sub"></span>
+</form>
+<div id="actions"></div>
+<h2>Record</h2><div id="entries"></div>
+<h2>Check this record now</h2><div id="check" class="card sub">Press the button to run the same checks anyone can run.</div>
+<button id="verify" class="ghost">Check now</button>
+</main>
+<script src="app.js"></script>
+<script>
+const [id, token] = location.hash.slice(1).split('.');
+const H = { 'X-Token': token || '' };
+const receiptsKey = 'receipts-' + id;
+const saved = () => JSON.parse(localStorage.getItem(receiptsKey) || '[]');
+
+async function load() {
+  const res = await fetch('/api/inspections/' + id, { headers: H });
+  if (!res.ok) { $('#title').textContent = 'This link is not valid'; return; }
+  const d = await res.json();
+  $('#title').textContent = d.label + ' · ' + (d.phase === 'move_in' ? 'Move-in' : 'Move-out');
+  const signed = d.signoffs.map(s => s.party);
+  $('#status').textContent = 'You are the ' + d.you_are + '. ' + (d.locked ? 'Locked: ' + (signed.length === 2 ? 'sealed by both sides.' : 'signed by the ' + signed[0] + ', waiting for the other side.') : 'Open: add photos, then sign.');
+  $('#add').hidden = d.locked;
+  const actions = $('#actions'); actions.replaceChildren();
+  if (!signed.includes(d.you_are) && d.entries.length) { const b = el('button', 'Sign this record (locks it)'); b.onclick = sign; actions.append(b); }
+  const rb = el('button', 'Download report', 'ghost'); rb.onclick = downloadReport; actions.append(rb);
+  const sb = el('button', 'Download my receipts', 'ghost'); sb.onclick = () => download('receipts-' + id + '.json', saved()); actions.append(sb);
+  const box = $('#entries'); box.replaceChildren();
+  for (const e of d.entries) {
+    const card = el('div', undefined, 'card entry'), img = el('img'); img.alt = e.room + ' photo';
+    fetch('/api/inspections/' + id + '/photos/' + e.seq, { headers: H }).then(r => r.blob()).then(b => img.src = URL.createObjectURL(b));
+    const t = el('div'); t.append(el('b', e.seq + '. ' + e.room + ' (' + e.party + ')'), el('div', e.note || ''), el('div', 'Recorded by server at ' + e.server_time, 'meta'), el('div', 'photo ' + e.photo_sha256.slice(0, 16) + '…  entry ' + e.entry_hash.slice(0, 16) + '…', 'meta'));
+    card.append(img, t); box.append(card);
+  }
+}
+$('#add').onsubmit = async (ev) => {
+  ev.preventDefault(); $('#addbtn').disabled = true; $('#msg').textContent = 'Uploading…';
+  const f = new FormData(); f.append('room', $('#room').value); f.append('note', $('#note').value); f.append('client_time', new Date().toISOString()); f.append('photo', $('#photo').files[0]);
+  const r = await fetch('/api/inspections/' + id + '/entries', { method: 'POST', body: f, headers: H });
+  if (r.ok) { const j = await r.json(); localStorage.setItem(receiptsKey, JSON.stringify([...saved(), j.receipt])); $('#msg').textContent = 'Saved. Your receipt is stored in this browser: download it too.'; $('#note').value = ''; $('#photo').value = ''; }
+  else $('#msg').textContent = 'Could not add: ' + ((await r.json()).detail || r.status);
+  $('#addbtn').disabled = false; load();
+};
+async function sign() { if (!confirm('Signing locks the record. No photos can be added afterwards. Continue?')) return; await fetch('/api/inspections/' + id + '/sign', { method: 'POST', headers: H }); load(); }
+async function downloadReport() { download('report-' + id + '.json', await (await fetch('/api/inspections/' + id + '/report', { headers: H })).json()); }
+$('#verify').onclick = async () => {
+  const report = await (await fetch('/api/inspections/' + id + '/report', { headers: H })).json();
+  const r = await (await fetch('/api/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ report, saved_receipts: saved() }) })).json();
+  const box = $('#check'); box.replaceChildren(); r.checks.forEach(c => box.append(el('div', (c.ok ? '✔ ' : '✘ ') + c.name + ': ' + c.detail, c.ok ? 'ok' : 'bad')));
+};
+load();
+</script></body></html>

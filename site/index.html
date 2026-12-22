@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rental evidence vault</title><link rel="stylesheet" href="app.css"></head><body><main>
+<nav><a href="/">Start</a><a href="verify.html">Verify a report</a></nav>
+<h1>Rental evidence vault</h1>
+<p class="sub">Photograph a flat room by room at move-in. Every photo is chained to the one before it and signed by the server, so nobody can quietly change the record later, not even the landlord or us.</p>
+<form id="f" class="card">
+  <label for="label">Which flat?</label><input id="label" required maxlength="120" placeholder="Flat 4B, Indiranagar">
+  <label for="phase">Which inspection?</label><select id="phase"><option value="move_in">Move-in</option><option value="move_out">Move-out</option></select>
+  <button>Start the record</button>
+</form>
+<div id="out" hidden class="card links">
+  <b class="warn">Save both links now. They are shown only once and cannot be recovered.</b>
+  <p class="sub">Your link (keep private):</p><code id="mine"></code>
+  <p class="sub">Send this one to your landlord so they can look and countersign:</p><code id="theirs"></code>
+  <a id="open"><button type="button">Open my record</button></a>
+</div>
+<p class="sub">This is a demonstration project. It has not been tested in a court or consumer forum; electronic records may need extra certification under Indian law, so ask a lawyer before relying on it.</p>
+</main>
+<script src="app.js"></script>
+<script>
+$('#f').onsubmit = async (e) => {
+  e.preventDefault();
+  const body = new FormData(); body.append('label', $('#label').value); body.append('phase', $('#phase').value);
+  const r = await (await fetch('/api/inspections', { method: 'POST', body })).json();
+  const base = location.origin + '/inspection.html#' + r.id + '.';
+  $('#mine').textContent = base + r.tenant_token; $('#theirs').textContent = base + r.landlord_token;
+  $('#open').href = '/inspection.html#' + r.id + '.' + r.tenant_token; $('#out').hidden = false; $('#f').hidden = true;
+};
+</script></body></html>
